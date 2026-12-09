@@ -343,16 +343,16 @@ static int sun60iw2_ths_get_temp(void *data, int *temp)
 	default:
 		{
 			regmap_read(tmdev->regmap, tmdev->chip->temp_data_base +
-					0x4 * s->id, &val);
+					0x4 * s->hw_id, &val);
 
 			regmap_read(tmdev->regmap, SUN50I_H616_THS_DATA_INTS, &data_ints);
-			data_ints &= BIT(s->id);
+			data_ints &= BIT(s->hw_id);
 
 			/* ths have no data yet */
 			if (unlikely((!val) || (!data_ints)))
 				return -EAGAIN;
 
-			*temp = sun60iw2_calc_temp(tmdev, s->id, val);
+			*temp = sun60iw2_calc_temp(tmdev, s->hw_id, val);
 			break;
 		}
 	}
@@ -947,14 +947,22 @@ static int sunxi_ths_register(struct ths_device *tmdev)
 #else
 static int sunxi_ths_register(struct ths_device *tmdev)
 {
-	int i;
+	int i, count = tmdev->chip->sensor_num;
 
-	for (i = 0; i < tmdev->chip->sensor_num; i++) {
+	if (tmdev->chip->has_duplicate_sensor)
+		count++;
+
+	for (i = 0; i < count; i++) {
 		tmdev->sensor[i].tmdev = tmdev;
 		tmdev->sensor[i].id = i;
+		tmdev->sensor[i].hw_id = i;
+		if (i >= tmdev->chip->sensor_num) {
+			tmdev->sensor[i].id = tmdev->chip->duplicate_sensor_id;
+			tmdev->sensor[i].hw_id = tmdev->chip->duplicate_sensor_source;
+		}
 		tmdev->sensor[i].tzd =
 			devm_thermal_of_zone_register(tmdev->dev,
-							i,
+						 tmdev->sensor[i].id,
 							&tmdev->sensor[i],
 							&ths_ops);
 		if (IS_ERR(tmdev->sensor[i].tzd))
@@ -1157,6 +1165,9 @@ static const struct ths_thermal_chip sun55iw6p1_ths = {
 
 static const struct ths_thermal_chip sun60iw2p1_ths = {
 	.sensor_num = 8,
+	.has_duplicate_sensor = true,
+	.duplicate_sensor_id = 8,
+	.duplicate_sensor_source = 0,
 	.has_bus_clk = true,
 	.has_gpadc_clk = true,
 	.temp_data_base = SUN50I_H616_THS_TEMP_DATA,

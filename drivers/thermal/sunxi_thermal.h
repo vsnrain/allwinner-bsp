@@ -11,7 +11,7 @@
 #include <linux/device.h>
 #include <linux/thermal.h>
 
-#define MAX_SENSOR_NUM	8
+#define MAX_SENSOR_NUM	9
 
 struct ths_device;
 
@@ -19,6 +19,7 @@ struct tsensor {
 	struct ths_device		*tmdev;
 	struct thermal_zone_device	*tzd;
 	int				id;
+	int				hw_id;
 #if IS_ENABLED(CONFIG_AW_THERMAL_CRITICAL_HANDLER)
 	int				last_temp;
 #endif
@@ -29,6 +30,9 @@ struct ths_thermal_chip {
 	bool            has_ths_sclk;
 	bool            has_gpadc_clk;
 	int		sensor_num;
+	bool		has_duplicate_sensor;
+	int		duplicate_sensor_id;
+	int		duplicate_sensor_source;
 	int		offset;
 	int		scale;
 	int		ft_deviation;
